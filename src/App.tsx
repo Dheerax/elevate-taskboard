@@ -37,7 +37,7 @@ import { TaskDrawer } from './components/TaskDrawer';
 import { CommandPalette } from './components/CommandPalette';
 
 const STORAGE_KEY = 'elevate_taskboard_workspace_v1';
-const THEME_KEY = 'elevate_taskboard_theme_v1';
+const THEME_KEY = 'elevate_taskboard_theme_v2';
 
 interface ToastState {
   id: string;
@@ -68,7 +68,7 @@ function loadInitialTheme(): boolean {
   } catch {
     // ignore
   }
-  return false; // Executive daylight default
+  return true; // Proper dark gray default
 }
 
 export function App() {
@@ -504,7 +504,7 @@ export function App() {
           {/* Brand Lockup */}
           <div className="flex items-center justify-between px-2">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#083B26] shadow-sm">
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-900 border border-white/10 shadow-sm">
                 <svg
                   viewBox="0 0 32 32"
                   className="h-5 w-5"
@@ -513,7 +513,7 @@ export function App() {
                 >
                   <path
                     d="M6.5 22.5L13 15.5L17.5 19.2L25.5 9.5M25.5 9.5H19.5M25.5 9.5V15.5"
-                    stroke="#E3B341"
+                    stroke="#34D399"
                     strokeWidth="2.8"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -639,11 +639,11 @@ export function App() {
         <header className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/90 backdrop-blur-md px-4 sm:px-7 py-4">
           <div className="flex items-center gap-3 min-w-0">
             {/* Mobile emblem */}
-            <div className="flex lg:hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#083B26]">
+            <div className="flex lg:hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-zinc-900 border border-white/10">
               <svg viewBox="0 0 32 32" className="h-5 w-5" fill="none" aria-hidden="true">
                 <path
                   d="M6.5 22.5L13 15.5L17.5 19.2L25.5 9.5M25.5 9.5H19.5M25.5 9.5V15.5"
-                  stroke="#E3B341"
+                  stroke="#34D399"
                   strokeWidth="2.8"
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -683,7 +683,7 @@ export function App() {
               onClick={() => {
                 handleCreateTask('New Task', workspace.teams[0]?.id ?? 'ops', 'YTS', true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--brand-forest)] px-3.5 py-2 text-xs font-semibold text-white shadow-[var(--shadow-sm)] transition-all hover:opacity-92 active:scale-[0.98] cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl btn-primary px-3.5 py-2 text-xs font-semibold transition-all active:scale-[0.98] cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
               <span>New Task</span>

@@ -306,7 +306,7 @@ export const TaskBoardView: React.FC<TaskBoardViewProps> = ({
               onClick={() => setTeamFilter('ALL')}
               className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
                 teamFilter === 'ALL'
-                  ? 'bg-[var(--brand-forest)] text-white'
+                  ? 'btn-primary'
                   : 'bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
@@ -321,7 +321,7 @@ export const TaskBoardView: React.FC<TaskBoardViewProps> = ({
                   onClick={() => setTeamFilter(active ? 'ALL' : tm.id)}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[var(--brand-forest)] text-white'
+                      ? 'btn-primary'
                       : 'bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
@@ -329,7 +329,7 @@ export const TaskBoardView: React.FC<TaskBoardViewProps> = ({
                     className="h-1.5 w-1.5 rounded-full"
                     style={{
                       backgroundColor: active
-                        ? '#ffffff'
+                        ? 'currentColor'
                         : TEAM_COLOR_PALETTE[tm.color].accent,
                     }}
                   />
@@ -501,7 +501,7 @@ export const TaskBoardView: React.FC<TaskBoardViewProps> = ({
                         </button>
                         <button
                           type="submit"
-                          className="rounded-lg bg-[var(--brand-forest)] px-2.5 py-1 text-[11px] font-semibold text-white hover:opacity-92 cursor-pointer"
+                          className="rounded-lg btn-primary px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
                         >
                           Add
                         </button>
@@ -573,7 +573,7 @@ export const TaskBoardView: React.FC<TaskBoardViewProps> = ({
                     </button>
                     <button
                       type="submit"
-                      className="rounded-lg bg-[var(--brand-forest)] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-92 cursor-pointer"
+                      className="rounded-lg btn-primary px-3 py-1.5 text-xs font-semibold cursor-pointer"
                     >
                       Create Lane
                     </button>

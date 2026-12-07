@@ -85,7 +85,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           <button
             type="button"
             onClick={onTriggerImport}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--brand-forest)] px-3.5 py-2 text-xs font-semibold text-white transition-all hover:opacity-92 active:scale-[0.98] cursor-pointer"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl btn-primary px-3.5 py-2 text-xs font-semibold transition-all active:scale-[0.98] cursor-pointer"
           >
             <Upload className="h-3.5 w-3.5" />
             Import .xlsx

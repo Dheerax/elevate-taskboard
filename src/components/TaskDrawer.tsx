@@ -185,7 +185,7 @@ export const TaskDrawer: React.FC<TaskDrawerProps> = ({
                           onClick={() => onUpdate(task.id, { priority: p })}
                           className={`flex-1 rounded-lg py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                             active
-                              ? 'bg-[var(--brand-forest)] text-white'
+                              ? 'btn-primary'
                               : 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)]'
                           }`}
                         >

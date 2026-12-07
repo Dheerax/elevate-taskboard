@@ -165,7 +165,7 @@ export const BetterMeView: React.FC<BetterMeViewProps> = ({
           </select>
           <button
             type="submit"
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--brand-forest)] px-4 py-2 text-xs font-semibold text-white hover:opacity-92 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl btn-primary px-4 py-2 text-xs font-semibold cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             Add

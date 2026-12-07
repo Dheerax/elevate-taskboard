@@ -109,10 +109,10 @@ export const STATUS_META: Record<
   YTS: {
     label: 'Yet to Start',
     short: 'YTS',
-    dot: '#64748b',
-    pillLight: 'bg-slate-100 text-slate-700 border-slate-200/80',
-    pillDark: 'bg-slate-800/80 text-slate-200 border-slate-700/80',
-    barColor: '#94a3b8',
+    dot: '#71717a',
+    pillLight: 'bg-zinc-100 text-zinc-700 border-zinc-200/80',
+    pillDark: 'bg-zinc-800/90 text-zinc-200 border-zinc-700/80',
+    barColor: '#71717a',
   },
   'In Progress': {
     label: 'In Progress',

@@ -61,7 +61,7 @@ export const CompletedView: React.FC<CompletedViewProps> = ({
             onClick={() => setTeamFilter('ALL')}
             className={`rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer ${
               teamFilter === 'ALL'
-                ? 'bg-[var(--brand-forest)] text-white'
+                ? 'btn-primary'
                 : 'bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]'
             }`}
           >
@@ -79,7 +79,7 @@ export const CompletedView: React.FC<CompletedViewProps> = ({
                 onClick={() => setTeamFilter(active ? 'ALL' : tm.id)}
                 className={`rounded-lg px-2.5 py-1 text-xs font-semibold tabular-nums cursor-pointer ${
                   active
-                    ? 'bg-[var(--brand-forest)] text-white'
+                    ? 'btn-primary'
                     : 'bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]'
                 }`}
               >

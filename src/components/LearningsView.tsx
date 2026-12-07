@@ -71,7 +71,7 @@ export const LearningsView: React.FC<LearningsViewProps> = ({
             onClick={() => setActiveBucket('ALL')}
             className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
               activeBucket === 'ALL'
-                ? 'bg-[var(--brand-forest)] text-white'
+                ? 'btn-primary'
                 : 'bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
@@ -90,7 +90,7 @@ export const LearningsView: React.FC<LearningsViewProps> = ({
                 }}
                 className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors tabular-nums cursor-pointer ${
                   active
-                    ? 'bg-[var(--brand-forest)] text-white'
+                    ? 'btn-primary'
                     : 'bg-[var(--bg-surface-muted)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -103,7 +103,7 @@ export const LearningsView: React.FC<LearningsViewProps> = ({
         <button
           type="button"
           onClick={() => setShowAdd((v) => !v)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--brand-forest)] px-3.5 py-2 text-xs font-semibold text-white hover:opacity-92 cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-xl btn-primary px-3.5 py-2 text-xs font-semibold cursor-pointer"
         >
           <Plus className="h-3.5 w-3.5" />
           New Note
@@ -159,7 +159,7 @@ export const LearningsView: React.FC<LearningsViewProps> = ({
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-[var(--brand-forest)] px-4 py-1.5 text-xs font-semibold text-white hover:opacity-92 cursor-pointer"
+              className="rounded-xl btn-primary px-4 py-1.5 text-xs font-semibold cursor-pointer"
             >
               Save Learning
             </button>
