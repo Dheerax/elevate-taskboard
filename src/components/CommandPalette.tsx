@@ -1,245 +1,159 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
-import {
-  Archive,
-  BookOpen,
-  Download,
-  HeartPulse,
-  Kanban,
-  LayoutDashboard,
-  Moon,
-  Plus,
-  Search,
-  Sun,
-  Upload,
-} from 'lucide-react';
-import type { NavView, TaskItem, TeamLane } from '../types';
+import { ArrowRight, CheckCircle2, Download, Hash, LayoutGrid, Moon, NotebookPen, Plus, Sparkles, Upload } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useData } from '../lib/store';
+import { LANE_COLORS } from '../types';
+import { cx, Kbd, Modal, StatusIcon } from './ui';
+import type { View } from './Sidebar';
 
-interface CommandPaletteProps {
-  open: boolean;
-  onClose: () => void;
-  tasks: TaskItem[];
-  teams: TeamLane[];
-  isDark: boolean;
-  onToggleTheme: () => void;
-  onNavigate: (view: NavView) => void;
-  onOpenTask: (task: TaskItem) => void;
-  onQuickCreateTask: (title: string, teamId: string) => void;
-  onImportExcel: () => void;
-  onExportExcel: () => void;
+interface Cmd {
+  id: string;
+  label: string;
+  sub?: string;
+  icon: ReactNode;
+  run: () => void;
+  group: string;
 }
 
-export const CommandPalette: React.FC<CommandPaletteProps> = ({
+export function CommandPalette({
   open,
   onClose,
-  tasks,
-  teams,
-  isDark,
-  onToggleTheme,
-  onNavigate,
-  onOpenTask,
-  onQuickCreateTask,
-  onImportExcel,
-  onExportExcel,
-}) => {
-  const [query, setQuery] = useState('');
-  const inputRef = useRef<HTMLInputElement>(null);
+  go,
+  openTask,
+  addIn,
+  toggleTheme,
+  importXlsx,
+  exportXlsx,
+}: {
+  open: boolean;
+  onClose: () => void;
+  go: (v: View) => void;
+  openTask: (id: string) => void;
+  addIn: (laneId: string) => void;
+  toggleTheme: () => void;
+  importXlsx: () => void;
+  exportXlsx: () => void;
+}) {
+  const d = useData();
+  const [q, setQ] = useState('');
+  const [hi, setHi] = useState(0);
+  const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (open) {
-      setQuery('');
-      setTimeout(() => inputRef.current?.focus(), 30);
+      setQ('');
+      setHi(0);
     }
   }, [open]);
 
+  const cmds = useMemo<Cmd[]>(() => {
+    const base: Cmd[] = [
+      ...d.lanes.map((l) => ({
+        id: 'add-' + l.id,
+        group: 'Add',
+        label: `New task in ${l.code}`,
+        icon: <Plus size={15} style={{ color: LANE_COLORS[l.color] }} />,
+        run: () => addIn(l.id),
+      })),
+      { id: 'go-board', group: 'Go to', label: 'Task Board', icon: <LayoutGrid size={15} />, run: () => go('board') },
+      { id: 'go-done', group: 'Go to', label: 'Completed tasks', icon: <CheckCircle2 size={15} />, run: () => go('completed') },
+      { id: 'go-me', group: 'Go to', label: 'Better Me', icon: <Sparkles size={15} />, run: () => go('better-me') },
+      { id: 'go-learn', group: 'Go to', label: 'Learnings', icon: <NotebookPen size={15} />, run: () => go('learnings') },
+      { id: 'export', group: 'Sheet', label: 'Download as Excel', sub: 'Same layout as Task Board_KK', icon: <Download size={15} />, run: exportXlsx },
+      { id: 'import', group: 'Sheet', label: 'Import from Excel…', icon: <Upload size={15} />, run: importXlsx },
+      { id: 'theme', group: 'Settings', label: 'Switch light / dark', icon: <Moon size={15} />, run: toggleTheme },
+    ];
+    const ql = q.trim().toLowerCase();
+    if (!ql) return base;
+    const tasks: Cmd[] = d.tasks
+      .filter((t) => t.title.toLowerCase().includes(ql) || (t.notes ?? '').toLowerCase().includes(ql))
+      .slice(0, 12)
+      .map((t) => {
+        const l = d.lanes.find((x) => x.id === t.laneId);
+        return {
+          id: t.id,
+          group: 'Tasks',
+          label: t.title,
+          sub: `${l?.code ?? ''}${t.archivedAt ? ' · Completed list' : ''}`,
+          icon: <StatusIcon status={t.status} size={15} />,
+          run: () => openTask(t.id),
+        };
+      });
+    const notes: Cmd[] = d.notes
+      .filter((n) => (n.title + ' ' + n.topic).toLowerCase().includes(ql))
+      .slice(0, 5)
+      .map((n) => ({ id: n.id, group: 'Notes', label: n.title || 'Untitled', sub: n.book, icon: <Hash size={15} />, run: () => go('learnings') }));
+    return [...tasks, ...base.filter((c) => c.label.toLowerCase().includes(ql)), ...notes];
+  }, [d, q, go, openTask, addIn, toggleTheme, importXlsx, exportXlsx]);
+
+  useEffect(() => setHi(0), [q]);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        if (open) onClose();
-      } else if (open && e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+    listRef.current?.querySelector(`[data-i="${hi}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [hi]);
 
-  const matchedTasks = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return tasks.filter((t) => t.status !== 'Completed').slice(0, 5);
-    return tasks
-      .filter(
-        (t) =>
-          t.title.toLowerCase().includes(q) ||
-          (t.owner ?? '').toLowerCase().includes(q) ||
-          t.status.toLowerCase().includes(q)
-      )
-      .slice(0, 6);
-  }, [query, tasks]);
+  const runAt = (i: number) => {
+    const c = cmds[i];
+    if (!c) return;
+    onClose();
+    c.run();
+  };
 
-  const actions = [
-    {
-      id: 'nav-overview',
-      label: 'Go to Overview Dashboard',
-      icon: LayoutDashboard,
-      run: () => onNavigate('overview'),
-    },
-    {
-      id: 'nav-board',
-      label: 'Go to Task Board',
-      icon: Kanban,
-      run: () => onNavigate('board'),
-    },
-    {
-      id: 'nav-completed',
-      label: 'Go to Completed Tasks Archive',
-      icon: Archive,
-      run: () => onNavigate('completed'),
-    },
-    {
-      id: 'nav-better',
-      label: 'Go to Better Me Habits',
-      icon: HeartPulse,
-      run: () => onNavigate('better-me'),
-    },
-    {
-      id: 'nav-learnings',
-      label: 'Go to Learnings & AI Hub',
-      icon: BookOpen,
-      run: () => onNavigate('learnings'),
-    },
-    {
-      id: 'import-xlsx',
-      label: 'Import Excel (.xlsx) — Task Board_KK',
-      icon: Upload,
-      run: onImportExcel,
-    },
-    {
-      id: 'export-xlsx',
-      label: 'Export Workspace to Excel (.xlsx)',
-      icon: Download,
-      run: onExportExcel,
-    },
-    {
-      id: 'toggle-theme',
-      label: isDark ? 'Switch to Daylight Mode' : 'Switch to Dark Mode',
-      icon: isDark ? Sun : Moon,
-      run: onToggleTheme,
-    },
-  ].filter(
-    (a) => !query.trim() || a.label.toLowerCase().includes(query.trim().toLowerCase())
-  );
-
+  let lastGroup = '';
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.14 }}
-            onClick={onClose}
-            className="fixed inset-0 z-50 bg-black/35 backdrop-blur-[3px]"
-          />
-          <motion.div
-            initial={{ opacity: 0, scale: 0.97, y: -8 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.97, y: -8 }}
-            transition={{ duration: 0.15 }}
-            className="fixed left-1/2 top-[14%] z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 overflow-hidden rounded-2xl surface-elevated"
-          >
-            <div className="flex items-center gap-3 border-b border-[var(--border-subtle)] px-4 py-3.5">
-              <Search className="h-4 w-4 text-[var(--text-muted)] shrink-0" />
-              <input
-                ref={inputRef}
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search tasks, jump to a view, or type to quick-add..."
-                className="flex-1 bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
-              />
-              <kbd className="font-mono-data rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-muted)] px-1.5 py-0.5 text-[10px] text-[var(--text-muted)]">
-                ESC
-              </kbd>
+    <Modal open={open} onClose={onClose} width={580} top>
+      <div className="flex items-center gap-3 border-b border-line px-4">
+        <ArrowRight size={16} className="text-fg-subtle" />
+        <input
+          autoFocus
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown') {
+              e.preventDefault();
+              setHi((h) => Math.min(cmds.length - 1, h + 1));
+            } else if (e.key === 'ArrowUp') {
+              e.preventDefault();
+              setHi((h) => Math.max(0, h - 1));
+            } else if (e.key === 'Enter') {
+              e.preventDefault();
+              runAt(hi);
+            }
+          }}
+          placeholder="Search tasks or type a command"
+          className="h-13 flex-1 bg-transparent text-[15px] outline-none placeholder:text-fg-subtle"
+        />
+        <Kbd>Esc</Kbd>
+      </div>
+      <div ref={listRef} className="max-h-[52vh] overflow-y-auto p-1.5">
+        {cmds.length === 0 && <div className="px-3 py-8 text-center text-[13.5px] text-fg-subtle">No results</div>}
+        {cmds.map((c, i) => {
+          const head = c.group !== lastGroup ? c.group : null;
+          lastGroup = c.group;
+          return (
+            <div key={c.id}>
+              {head && <div className="px-2.5 pt-2.5 pb-1 text-[11.5px] font-medium text-fg-subtle">{head}</div>}
+              <button
+                data-i={i}
+                onMouseMove={() => setHi(i)}
+                onClick={() => runAt(i)}
+                className={cx('flex h-9 w-full items-center gap-3 rounded-md px-2.5 text-left text-[14px]', hi === i && 'bg-surface-hover')}
+              >
+                <span className="grid w-4 place-items-center text-fg-muted">{c.icon}</span>
+                <span className="min-w-0 flex-1 truncate">{c.label}</span>
+                {c.sub && <span className="shrink-0 text-[12.5px] text-fg-subtle">{c.sub}</span>}
+              </button>
             </div>
-
-            <div className="max-h-80 overflow-y-auto p-2 space-y-2">
-              {query.trim().length > 1 && (
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onQuickCreateTask(query.trim(), teams[0]?.id ?? 'ops');
-                      onClose();
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-[var(--brand-emerald)] hover:bg-[var(--brand-emerald-soft)] transition-colors cursor-pointer"
-                  >
-                    <Plus className="h-4 w-4" />
-                    <span>
-                      Create task &ldquo;<strong>{query.trim()}</strong>&rdquo; in{' '}
-                      {teams[0]?.code ?? 'Ops'}
-                    </span>
-                  </button>
-                </div>
-              )}
-
-              {matchedTasks.length > 0 && (
-                <div>
-                  <p className="px-3 py-1 text-[11px] font-semibold text-[var(--text-muted)]">
-                    Tasks
-                  </p>
-                  {matchedTasks.map((t) => {
-                    const team = teams.find((tm) => tm.id === t.teamId);
-                    return (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => {
-                          onOpenTask(t);
-                          onClose();
-                        }}
-                        className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)] transition-colors cursor-pointer"
-                      >
-                        <span className="truncate">{t.title}</span>
-                        <span className="text-[11px] text-[var(--text-muted)] shrink-0">
-                          {team?.code} · {t.status}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              {actions.length > 0 && (
-                <div>
-                  <p className="px-3 py-1 text-[11px] font-semibold text-[var(--text-muted)]">
-                    Commands
-                  </p>
-                  {actions.map((act) => {
-                    const Icon = act.icon;
-                    return (
-                      <button
-                        key={act.id}
-                        type="button"
-                        onClick={() => {
-                          act.run();
-                          onClose();
-                        }}
-                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
-                      >
-                        <Icon className="h-4 w-4 text-[var(--text-muted)]" />
-                        <span>{act.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+          );
+        })}
+      </div>
+      <div className="flex items-center gap-4 border-t border-line px-4 py-2 text-[12px] text-fg-subtle">
+        <span className="flex items-center gap-1">
+          <Kbd>↑</Kbd>
+          <Kbd>↓</Kbd> move
+        </span>
+        <span className="flex items-center gap-1">
+          <Kbd>↵</Kbd> open
+        </span>
+      </div>
+    </Modal>
   );
-};
+}

@@ -1,184 +1,135 @@
-import React, { useState } from 'react';
-import {
-  CheckCircle2,
-  Circle,
-  Flame,
-  Plus,
-  RotateCcw,
-  Trash2,
-} from 'lucide-react';
-import type { HabitItem } from '../types';
+import { motion } from 'framer-motion';
+import { Check, Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { act, habitStreak, useData } from '../lib/store';
+import { addDays, longDate, today } from '../lib/dates';
+import { cx, EASE, IconButton, InlineEdit } from './ui';
 
-interface BetterMeViewProps {
-  habits: HabitItem[];
-  onToggle: (id: string) => void;
-  onAdd: (title: string, category: HabitItem['category'], notes?: string) => void;
-  onDelete: (id: string) => void;
-  onResetDay: () => void;
-}
+const DAYS = 28;
+const WD = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
-const CATEGORIES: HabitItem['category'][] = [
-  'Focus',
-  'Communication',
-  'Leadership',
-  'Health',
-];
+export function BetterMeView() {
+  const d = useData();
+  const [draft, setDraft] = useState('');
+  const t0 = today();
+  const range = Array.from({ length: DAYS }, (_, i) => addDays(t0, i - DAYS + 1));
+  const doneToday = d.habits.filter((h) => h.days.includes(t0)).length;
+  const total = d.habits.length;
 
-export const BetterMeView: React.FC<BetterMeViewProps> = ({
-  habits,
-  onToggle,
-  onAdd,
-  onDelete,
-  onResetDay,
-}) => {
-  const [title, setTitle] = useState('');
-  const [category, setCategory] = useState<HabitItem['category']>('Focus');
-  const [notes, setNotes] = useState('');
-
-  const doneCount = habits.filter((h) => h.doneToday).length;
-  const pct = habits.length > 0 ? Math.round((doneCount / habits.length) * 100) : 0;
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim()) return;
-    onAdd(title.trim(), category, notes.trim() || undefined);
-    setTitle('');
-    setNotes('');
-  };
+  // consistency over the window, all habits together
+  const possible = total * DAYS;
+  const hits = d.habits.reduce((s, h) => s + h.days.filter((x) => x >= range[0]).length, 0);
 
   return (
-    <div className="max-w-3xl space-y-6 pb-8">
-      {/* Daily Progress Header */}
-      <div className="rounded-2xl surface-card p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-bold tracking-tight text-[var(--text-primary)]">
-              Daily Executive Rhythm
-            </h2>
-            <p className="text-xs text-[var(--text-muted)] mt-0.5">
-              Your personal &ldquo;Better Me&rdquo; sheet — daily rituals that keep teams moving smoothly.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onResetDay}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            Start New Day
-          </button>
+    <div className="h-full overflow-y-auto">
+      <div className="mx-auto max-w-[1100px] px-6 py-5 max-md:px-4 max-md:pb-24">
+        <div className="text-[12.5px] text-fg-subtle">{longDate(t0)}</div>
+        <h1 className="mt-0.5 text-[22px] font-semibold tracking-[-0.025em]">Better Me</h1>
+        <p className="mt-1 text-[14px] text-fg-muted">Daily habits. Tick them off each day; the grid shows the last four weeks.</p>
+
+        <div className="mt-5 grid grid-cols-3 gap-2 max-sm:grid-cols-1">
+          <Tile label="Done today" value={`${doneToday} / ${total}`} accent={total > 0 && doneToday === total} />
+          <Tile label="Last 28 days" value={possible ? `${Math.round((hits / possible) * 100)}%` : '—'} />
+          <Tile label="Best current streak" value={`${Math.max(0, ...d.habits.map(habitStreak))} days`} />
         </div>
 
-        <div className="mt-4 flex items-center gap-3">
-          <div className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--bg-surface-muted)]">
-            <div
-              className="h-full rounded-full bg-[var(--brand-emerald)] transition-all duration-300"
-              style={{ width: `${pct}%` }}
-            />
-          </div>
-          <span className="font-mono-data text-xs font-semibold text-[var(--text-primary)]">
-            {doneCount}/{habits.length} · {pct}%
-          </span>
-        </div>
-      </div>
-
-      {/* Habit List */}
-      <div className="rounded-2xl surface-card overflow-hidden divide-y divide-[var(--border-subtle)]">
-        {habits.map((habit) => (
-          <div
-            key={habit.id}
-            className="group flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-[var(--bg-surface-hover)]"
-          >
-            <button
-              type="button"
-              onClick={() => onToggle(habit.id)}
-              className="flex flex-1 items-start gap-3.5 text-left cursor-pointer min-w-0"
-            >
-              {habit.doneToday ? (
-                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[var(--brand-emerald)]" />
-              ) : (
-                <Circle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--text-muted)]" />
-              )}
-              <div className="min-w-0">
-                <p
-                  className={`text-sm font-semibold ${
-                    habit.doneToday
-                      ? 'line-through text-[var(--text-muted)]'
-                      : 'text-[var(--text-primary)]'
-                  }`}
-                >
-                  {habit.title}
-                </p>
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
-                  <span className="rounded-md bg-[var(--bg-surface-muted)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
-                    {habit.category}
+        <div className="mt-4 overflow-x-auto rounded-xl border border-line bg-surface">
+          <div className="min-w-[760px]">
+            <div className="grid grid-cols-[minmax(220px,1fr)_auto_84px_36px] items-end gap-4 border-b border-line px-4 py-2">
+              <span className="text-[12px] font-medium text-fg-subtle">Habit</span>
+              <div className="flex gap-[3px]">
+                {range.map((day) => (
+                  <span key={day} className={cx('w-[15px] text-center text-[10px] text-fg-subtle', day === t0 && 'font-semibold text-fg')}>
+                    {WD[new Date(day + 'T00:00:00').getDay()]}
                   </span>
-                  {habit.notes && <span className="truncate">{habit.notes}</span>}
-                </div>
+                ))}
               </div>
-            </button>
+              <span className="text-right text-[12px] font-medium text-fg-subtle">Streak</span>
+              <span />
+            </div>
 
-            <div className="flex items-center gap-3 shrink-0">
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--brand-gold-soft)] px-2.5 py-1 font-mono-data text-xs font-semibold text-[var(--brand-gold)]">
-                <Flame className="h-3.5 w-3.5" />
-                {habit.streak}d
-              </span>
-              <button
-                type="button"
-                onClick={() => onDelete(habit.id)}
-                className="rounded-lg p-1.5 text-[var(--text-muted)] opacity-0 group-hover:opacity-100 hover:bg-red-500/10 hover:text-red-500 transition-all cursor-pointer"
-                aria-label="Remove habit"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
+            {d.habits.map((h) => {
+              const on = h.days.includes(t0);
+              const streak = habitStreak(h);
+              return (
+                <div key={h.id} className="group grid grid-cols-[minmax(220px,1fr)_auto_84px_36px] items-center gap-4 border-b border-line px-4 py-3 last:border-b-0">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <motion.button
+                      whileTap={{ scale: 0.85 }}
+                      onClick={() => act.toggleHabit(h.id)}
+                      aria-label={on ? 'Mark not done today' : 'Mark done today'}
+                      className={cx(
+                        'grid size-[22px] shrink-0 place-items-center rounded-md border transition-colors',
+                        on ? 'border-accent bg-accent text-accent-fg' : 'border-line-strong hover:border-accent',
+                      )}
+                    >
+                      {on && (
+                        <motion.span initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={{ duration: 0.3, ease: EASE }}>
+                          <Check size={14} strokeWidth={3} />
+                        </motion.span>
+                      )}
+                    </motion.button>
+                    <InlineEdit
+                      value={h.title}
+                      onSave={(v) => act.updateHabit(h.id, { title: v })}
+                      className={cx('min-w-0 cursor-text truncate text-[14.5px]', on && 'text-fg-muted')}
+                      inputClassName="text-[14.5px]"
+                    />
+                  </div>
+                  <div className="flex gap-[3px]">
+                    {range.map((day) => {
+                      const hit = h.days.includes(day);
+                      return (
+                        <button
+                          key={day}
+                          title={`${longDate(day)}${hit ? ' · done' : ''}`}
+                          onClick={() => act.toggleHabit(h.id, day)}
+                          className={cx(
+                            'size-[15px] rounded-[3px] transition-colors',
+                            hit ? 'bg-accent' : 'bg-neutral-soft hover:bg-line-strong',
+                            day === t0 && 'ring-1 ring-fg-subtle ring-offset-1 ring-offset-surface',
+                          )}
+                        />
+                      );
+                    })}
+                  </div>
+                  <span className={cx('tnum text-right text-[13px]', streak ? 'font-medium text-fg' : 'text-fg-subtle')}>
+                    {streak ? `${streak} day${streak > 1 ? 's' : ''}` : '—'}
+                  </span>
+                  <IconButton onClick={() => act.deleteHabit(h.id)} className="opacity-0 hover:text-danger group-hover:opacity-100" aria-label="Remove habit">
+                    <Trash2 size={14} />
+                  </IconButton>
+                </div>
+              );
+            })}
+
+            <div className="flex items-center gap-3 px-4 py-3">
+              <Plus size={16} className="text-fg-subtle" />
+              <input
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    act.addHabit(draft);
+                    setDraft('');
+                  }
+                }}
+                placeholder="Add a habit, e.g. Review the day's numbers"
+                className="flex-1 bg-transparent text-[14px] outline-none placeholder:text-fg-subtle"
+              />
             </div>
           </div>
-        ))}
-      </div>
-
-      {/* Add Habit Form */}
-      <form
-        onSubmit={handleSubmit}
-        className="rounded-2xl surface-card p-4 space-y-3"
-      >
-        <p className="text-xs font-semibold text-[var(--text-secondary)]">
-          Add Daily Ritual
-        </p>
-        <div className="flex flex-col sm:flex-row gap-2.5">
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="e.g. Check & Revert on Emails, Review Ops Queue..."
-            className="flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-          />
-          <select
-            value={category}
-            onChange={(e) => setCategory(e.target.value as HabitItem['category'])}
-            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] cursor-pointer"
-          >
-            {CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-          <button
-            type="submit"
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl btn-primary px-4 py-2 text-xs font-semibold cursor-pointer"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Add
-          </button>
         </div>
-        <input
-          type="text"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          placeholder="Optional cue or timing note..."
-          className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-        />
-      </form>
+      </div>
     </div>
   );
-};
+}
+
+function Tile({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
+  return (
+    <div className="rounded-lg border border-line bg-surface px-4 py-3">
+      <div className="text-[12.5px] text-fg-subtle">{label}</div>
+      <div className={cx('tnum mt-1 text-[22px] font-semibold tracking-[-0.02em]', accent && 'text-accent')}>{value}</div>
+    </div>
+  );
+}

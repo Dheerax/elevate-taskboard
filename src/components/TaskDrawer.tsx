@@ -1,342 +1,200 @@
-import React, { useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
-import {
-  Calendar,
-  Check,
-  CheckCircle2,
-  Circle,
-  Flag,
-  Plus,
-  RotateCcw,
-  Trash2,
-  User,
-  X,
-} from 'lucide-react';
-import {
-  TEAM_COLOR_PALETTE,
-  type Priority,
-  type TaskItem,
-  type TaskStatus,
-  type TeamLane,
-} from '../types';
-import { StatusPill } from './StatusPill';
+import { Archive, Flag, Trash2, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { act, useData } from '../lib/store';
+import { addDays, longDate, relTime, today } from '../lib/dates';
+import { LANE_COLORS, STATUSES, STATUS_META } from '../types';
+import { DueChip } from './TaskRow';
+import { Button, cx, Drawer, IconButton, StatusIcon } from './ui';
+import type { Data, Task } from '../types';
 
-interface TaskDrawerProps {
-  task: TaskItem | null;
-  teams: TeamLane[];
-  isDark: boolean;
-  onClose: () => void;
-  onUpdate: (taskId: string, patch: Partial<TaskItem>) => void;
-  onStatusChange: (taskId: string, next: TaskStatus) => void;
-  onDelete: (taskId: string) => void;
+export function TaskDrawer({ id, onClose }: { id: string | null; onClose: () => void }) {
+  const d = useData();
+  const t = d.tasks.find((x) => x.id === id);
+  return (
+    <Drawer open={!!t} onClose={onClose}>
+      {t && <Body key={t.id} id={t.id} onClose={onClose} />}
+    </Drawer>
+  );
 }
 
-const PRIORITIES: Priority[] = ['High', 'Medium', 'Low'];
+function Body({ id, onClose }: { id: string; onClose: () => void }) {
+    const d = useData();
+    const t = d.tasks.find((x) => x.id === id);
+    if (!t) return null;
+    return <BodyInner key={id} t={t} d={d} onClose={onClose} />;
+}
 
-export const TaskDrawer: React.FC<TaskDrawerProps> = ({
-  task,
-  teams,
-  isDark,
-  onClose,
-  onUpdate,
-  onStatusChange,
-  onDelete,
-}) => {
-  const [newSubtask, setNewSubtask] = useState('');
+function BodyInner({ t, d, onClose }: { t: Task; d: Data; onClose: () => void }) {
+    const lane = d.lanes.find((l) => l.id === t.laneId);
+    const [title, setTitle] = useState(t.title);
+    const [notes, setNotes] = useState(t.notes ?? '');
+    const notesRef = useRef<HTMLTextAreaElement>(null);
 
-  useEffect(() => {
-    if (!task) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [task, onClose]);
+    useEffect(() => {
+      const el = notesRef.current;
+      if (el) {
+        el.style.height = 'auto';
+        el.style.height = Math.max(140, el.scrollHeight) + 'px';
+      }
+    }, [notes]);
 
-  const handleAddSubtask = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!task || !newSubtask.trim()) return;
-    const existing = task.subtasks ?? [];
-    onUpdate(task.id, {
-      subtasks: [
-        ...existing,
-        { id: `st-${Date.now().toString(36)}`, text: newSubtask.trim(), done: false },
-      ],
-    });
-    setNewSubtask('');
-  };
+    const saveTitle = () => title.trim() && title !== t.title && act.updateTask(t.id, { title: title.trim() });
+    const saveNotes = () => notes !== (t.notes ?? '') && act.updateTask(t.id, { notes: notes || undefined });
 
-  const toggleSubtask = (stId: string) => {
-    if (!task) return;
-    const next = (task.subtasks ?? []).map((s) =>
-      s.id === stId ? { ...s, done: !s.done } : s
-    );
-    onUpdate(task.id, { subtasks: next });
-  };
+    return (
+      <>
+        <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-4">
+          {lane && (
+            <span className="flex items-center gap-1.5 text-[13px] font-medium">
+              <span className="size-2.5 rounded-[3px]" style={{ background: LANE_COLORS[lane.color] }} />
+              {lane.code}
+            </span>
+          )}
+          {t.archivedAt && <span className="text-[12.5px] text-fg-subtle">· in Completed tasks</span>}
+          <span className="ml-auto text-[12px] text-fg-subtle">Esc to close</span>
+          <IconButton onClick={onClose} aria-label="Close">
+            <X size={16} />
+          </IconButton>
+        </div>
 
-  const removeSubtask = (stId: string) => {
-    if (!task) return;
-    onUpdate(task.id, {
-      subtasks: (task.subtasks ?? []).filter((s) => s.id !== stId),
-    });
-  };
-
-  return (
-    <AnimatePresence>
-      {task && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.18 }}
-            onClick={onClose}
-            className="fixed inset-0 z-40 bg-black/25 backdrop-blur-[2px]"
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
+          <textarea
+            value={title}
+            rows={1}
+            onChange={(e) => setTitle(e.target.value.replace(/\n/g, ''))}
+            onBlur={saveTitle}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                e.currentTarget.blur();
+              }
+            }}
+            className="field-sizing-content w-full resize-none bg-transparent text-[20px] leading-[28px] font-semibold tracking-[-0.02em] outline-none"
           />
-          <motion.aside
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            transition={{ type: 'spring', stiffness: 420, damping: 38 }}
-            className="fixed right-0 top-0 bottom-0 z-50 flex w-full max-w-md flex-col border-l border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-[var(--shadow-lg)]"
-            aria-label="Task details"
-          >
-            {/* Header */}
-            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-4">
-              <div className="flex items-center gap-2">
-                <StatusPill
-                  status={task.status}
-                  onChange={(next) => onStatusChange(task.id, next)}
-                  isDark={isDark}
-                />
-                {task.status === 'Completed' ? (
-                  <button
-                    type="button"
-                    onClick={() => onStatusChange(task.id, 'In Progress')}
-                    className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] cursor-pointer"
-                  >
-                    <RotateCcw className="h-3 w-3" />
-                    Reopen
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => onStatusChange(task.id, 'Completed')}
-                    className="inline-flex items-center gap-1 rounded-full bg-[var(--brand-emerald-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--brand-emerald)] hover:brightness-95 cursor-pointer"
-                  >
-                    <Check className="h-3 w-3" />
-                    Mark Done
-                  </button>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-lg p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-                aria-label="Close drawer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
 
-            {/* Body */}
-            <div className="flex-1 overflow-y-auto px-5 py-5 space-y-5">
-              {/* Editable Title */}
-              <div>
-                <input
-                  type="text"
-                  value={task.title}
-                  onChange={(e) => onUpdate(task.id, { title: e.target.value })}
-                  className="w-full bg-transparent text-lg font-bold tracking-tight text-[var(--text-primary)] focus:outline-none"
-                  placeholder="Task title"
-                />
-              </div>
-
-              {/* Metadata grid */}
-              <div className="grid grid-cols-2 gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
-                <div>
-                  <label className="block text-[11px] font-medium text-[var(--text-muted)] mb-1">
-                    Team Lane
-                  </label>
-                  <select
-                    value={task.teamId}
-                    onChange={(e) => onUpdate(task.id, { teamId: e.target.value })}
-                    className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text-primary)] cursor-pointer"
-                  >
-                    {teams.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.code} — {t.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="flex items-center gap-1 text-[11px] font-medium text-[var(--text-muted)] mb-1">
-                    <Flag className="h-3 w-3" /> Priority
-                  </label>
-                  <div className="flex gap-1">
-                    {PRIORITIES.map((p) => {
-                      const active = task.priority === p;
-                      return (
-                        <button
-                          key={p}
-                          type="button"
-                          onClick={() => onUpdate(task.id, { priority: p })}
-                          className={`flex-1 rounded-lg py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                            active
-                              ? 'btn-primary'
-                              : 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)]'
-                          }`}
-                        >
-                          {p}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="flex items-center gap-1 text-[11px] font-medium text-[var(--text-muted)] mb-1">
-                    <User className="h-3 w-3" /> Owner / Assignee
-                  </label>
-                  <input
-                    type="text"
-                    value={task.owner ?? ''}
-                    onChange={(e) => onUpdate(task.id, { owner: e.target.value })}
-                    placeholder="e.g. Kiran, Lalitha, Dheeraj"
-                    className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
-                  />
-                </div>
-
-                <div>
-                  <label className="flex items-center gap-1 text-[11px] font-medium text-[var(--text-muted)] mb-1">
-                    <Calendar className="h-3 w-3" /> Due Date
-                  </label>
-                  <input
-                    type="date"
-                    value={task.dueDate ?? ''}
-                    onChange={(e) => onUpdate(task.id, { dueDate: e.target.value })}
-                    className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] tabular-nums"
-                  />
-                </div>
-              </div>
-
-              {/* Notes */}
-              <div>
-                <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
-                  Notes &amp; Context
-                </label>
-                <textarea
-                  rows={4}
-                  value={task.notes ?? ''}
-                  onChange={(e) => onUpdate(task.id, { notes: e.target.value })}
-                  placeholder="Add handoff details, links, blockers, or next steps..."
-                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] resize-y"
-                />
-              </div>
-
-              {/* Subtasks */}
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-semibold text-[var(--text-secondary)]">
-                    Subtasks
-                  </span>
-                  {(task.subtasks?.length ?? 0) > 0 && (
-                    <span className="font-mono-data text-[11px] text-[var(--text-muted)]">
-                      {task.subtasks?.filter((s) => s.done).length}/{task.subtasks?.length}
-                    </span>
+          {/* properties */}
+          <dl className="mt-4 grid grid-cols-[96px_1fr] items-start gap-y-3 text-[13.5px]">
+            <dt className="pt-1.5 text-fg-subtle">Status</dt>
+            <dd className="flex flex-wrap gap-1">
+              {STATUSES.map((s) => (
+                <button
+                  key={s}
+                  onClick={() => act.setStatus(t.id, s)}
+                  className={cx(
+                    'inline-flex h-7 items-center gap-1.5 rounded-md border px-2 text-[12.5px] font-medium transition-colors',
+                    t.status === s ? 'border-line-strong bg-surface-2 text-fg' : 'border-transparent text-fg-muted hover:bg-surface-hover',
                   )}
-                </div>
+                  title={`${STATUS_META[s].label} (${STATUS_META[s].key})`}
+                >
+                  <StatusIcon status={s} size={14} />
+                  {s}
+                </button>
+              ))}
+            </dd>
 
-                <div className="space-y-1.5">
-                  {(task.subtasks ?? []).map((st) => (
-                    <div
-                      key={st.id}
-                      className="group flex items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => toggleSubtask(st.id)}
-                        className="flex flex-1 items-center gap-2.5 text-left cursor-pointer min-w-0"
-                      >
-                        {st.done ? (
-                          <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--brand-emerald)]" />
-                        ) : (
-                          <Circle className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
-                        )}
-                        <span
-                          className={`text-sm truncate ${
-                            st.done
-                              ? 'line-through text-[var(--text-muted)]'
-                              : 'text-[var(--text-primary)]'
-                          }`}
-                        >
-                          {st.text}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => removeSubtask(st.id)}
-                        className="opacity-0 group-hover:opacity-100 text-[var(--text-muted)] hover:text-red-500 transition-opacity cursor-pointer"
-                        aria-label="Remove subtask"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
+            <dt className="pt-1.5 text-fg-subtle">Lane</dt>
+            <dd className="flex flex-wrap gap-1">
+              {d.lanes.map((l) => (
+                <button
+                  key={l.id}
+                  onClick={() => act.moveTask(t.id, l.id, null)}
+                  className={cx(
+                    'inline-flex h-7 items-center gap-1.5 rounded-md border px-2 text-[12.5px] font-medium',
+                    t.laneId === l.id ? 'border-line-strong bg-surface-2 text-fg' : 'border-transparent text-fg-muted hover:bg-surface-hover',
+                  )}
+                >
+                  <span className="size-2 rounded-[2px]" style={{ background: LANE_COLORS[l.color] }} />
+                  {l.code}
+                </button>
+              ))}
+            </dd>
 
-                <form onSubmit={handleAddSubtask} className="mt-2 flex gap-2">
-                  <input
-                    type="text"
-                    value={newSubtask}
-                    onChange={(e) => setNewSubtask(e.target.value)}
-                    placeholder="Add a step..."
-                    className="flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
-                  />
-                  <button
-                    type="submit"
-                    className="inline-flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-muted)] cursor-pointer"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Add
+            <dt className="pt-1.5 text-fg-subtle">Due</dt>
+            <dd className="flex flex-wrap items-center gap-1">
+              <input
+                type="date"
+                value={t.due ?? ''}
+                onChange={(e) => act.updateTask(t.id, { due: e.target.value || undefined })}
+                className="h-7 rounded-md border border-line bg-surface px-2 text-[12.5px] text-fg outline-none focus:border-line-strong"
+              />
+              {[
+                ['Today', today()],
+                ['Tomorrow', addDays(today(), 1)],
+                ['Next week', addDays(today(), 7)],
+              ].map(([label, v]) => (
+                <button
+                  key={label}
+                  onClick={() => act.updateTask(t.id, { due: v })}
+                  className={cx(
+                    'h-7 rounded-md px-2 text-[12.5px] font-medium',
+                    t.due === v ? 'bg-surface-2 text-fg' : 'text-fg-muted hover:bg-surface-hover',
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+              {t.due && (
+                <>
+                  <DueChip due={t.due} done={t.status === 'Completed'} />
+                  <button onClick={() => act.updateTask(t.id, { due: undefined })} className="h-7 px-1.5 text-[12.5px] text-fg-subtle hover:text-fg">
+                    Clear
                   </button>
-                </form>
-              </div>
-            </div>
+                </>
+              )}
+            </dd>
 
-            {/* Footer */}
-            <div className="flex items-center justify-between border-t border-[var(--border-subtle)] px-5 py-3.5 bg-[var(--bg-canvas)]">
-              <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
-                {(() => {
-                  const tm = teams.find((t) => t.id === task.teamId);
-                  return tm ? (
-                    <>
-                      <span
-                        className="h-2 w-2 rounded-full"
-                        style={{ backgroundColor: TEAM_COLOR_PALETTE[tm.color].accent }}
-                      />
-                      <span>{tm.name}</span>
-                    </>
-                  ) : null;
-                })()}
-              </div>
+            <dt className="pt-1.5 text-fg-subtle">Flag</dt>
+            <dd>
               <button
-                type="button"
-                onClick={() => {
-                  onDelete(task.id);
-                  onClose();
-                }}
-                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                onClick={() => act.updateTask(t.id, { flagged: !t.flagged })}
+                className={cx(
+                  'inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12.5px] font-medium',
+                  t.flagged ? 'bg-warn-soft text-gold' : 'text-fg-muted hover:bg-surface-hover',
+                )}
               >
-                <Trash2 className="h-3.5 w-3.5" />
-                Delete Task
+                <Flag size={13} className={cx(t.flagged && 'fill-gold')} />
+                {t.flagged ? 'Important' : 'Mark important'}
               </button>
-            </div>
-          </motion.aside>
-        </>
-      )}
-    </AnimatePresence>
-  );
-};
+            </dd>
+          </dl>
+
+          <div className="mt-6">
+            <div className="mb-1.5 text-[12.5px] font-medium text-fg-subtle">Notes</div>
+            <textarea
+              ref={notesRef}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              onBlur={saveNotes}
+              placeholder="Who is on it, links, what is pending…"
+              className="w-full resize-none rounded-lg border border-line bg-surface-2 px-3 py-2.5 text-[14px] leading-[22px] outline-none placeholder:text-fg-subtle focus:border-line-strong"
+            />
+          </div>
+
+          <div className="mt-5 space-y-1 text-[12.5px] text-fg-subtle">
+            <div>Added {longDate(t.createdAt)}</div>
+            <div>Last changed {relTime(t.updatedAt)}</div>
+            {t.doneAt && <div>Completed {longDate(t.doneAt)}</div>}
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2 border-t border-line px-4 py-3">
+          <Button variant="danger" onClick={() => { act.deleteTask(t.id); onClose(); }}>
+            <Trash2 size={14} /> Delete
+          </Button>
+          <div className="ml-auto flex items-center gap-2">
+            {t.archivedAt ? (
+              <Button onClick={() => { act.restoreTask(t.id); onClose(); }}>Restore to board</Button>
+            ) : t.status === 'Completed' ? (
+              <Button onClick={() => { act.updateTask(t.id, { archivedAt: new Date().toISOString() }); onClose(); }}>
+                <Archive size={14} /> Move to Completed
+              </Button>
+            ) : (
+              <Button variant="primary" onClick={() => { act.setStatus(t.id, 'Completed'); onClose(); }}>
+                Mark completed
+              </Button>
+            )}
+          </div>
+        </div>
+      </>
+    );
+}

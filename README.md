@@ -1,32 +1,18 @@
-# React + TypeScript + Vite
+# Elevate Task Board
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Kiran's task board for Elevate Careers and Biz Elevate. It works like the `Task Board_KK` sheet: one column per lane (Ops, KK, MG, EC, BE) and the same statuses (YTS, In Progress, On Hold, Blocked, To Delegate, Completed).
 
-Currently, two official plugins are available:
+- Type in **Add task** at the bottom of a lane and press Enter to add tasks quickly.
+- Click the status circle to change status. On a selected task, keys 1–6 set the status, Space marks it completed, F flags it and Del deletes it (with undo).
+- Drag tasks to reorder them or move them to another lane.
+- **Clear completed** moves finished tasks to the *Completed* list.
+- **Better Me** tracks daily habits; **Learnings** has notebooks for AI_Fin, AI_EC and Learnings_BE.
+- **Download Excel** saves the board in the same layout as the sheet, and **Import Excel** reads the sheet back in.
+- Ctrl K searches everything. Press `?` to see all shortcuts.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Data is saved in the browser on this device.
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
 ```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+npm install
+npm run dev
+```

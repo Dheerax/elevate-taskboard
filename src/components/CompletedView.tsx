@@ -1,175 +1,134 @@
-import React, { useMemo, useState } from 'react';
-import { CheckCircle2, RotateCcw, Search, Trash2 } from 'lucide-react';
-import { TEAM_COLOR_PALETTE, type TaskItem, type TeamLane } from '../types';
+import { RotateCcw, Search, Trash2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { act, useData } from '../lib/store';
+import { daysBetween, longDate, shortDate, today } from '../lib/dates';
+import { LANE_COLORS } from '../types';
+import { cx, IconButton } from './ui';
 
-interface CompletedViewProps {
-  teams: TeamLane[];
-  tasks: TaskItem[];
-  isDark: boolean;
-  onReopen: (taskId: string) => void;
-  onDelete: (taskId: string) => void;
-  onOpenTask: (task: TaskItem) => void;
+function bucket(dateIso: string) {
+  const diff = daysBetween(dateIso.slice(0, 10), today());
+  if (diff <= 0) return 'Today';
+  if (diff === 1) return 'Yesterday';
+  if (diff < 7) return 'This week';
+  if (diff < 30) return 'This month';
+  return 'Older';
 }
 
-export const CompletedView: React.FC<CompletedViewProps> = ({
-  teams,
-  tasks,
-  isDark,
-  onReopen,
-  onDelete,
-  onOpenTask,
-}) => {
-  const [search, setSearch] = useState('');
-  const [teamFilter, setTeamFilter] = useState('ALL');
+export function CompletedView({ onOpen }: { onOpen: (id: string) => void }) {
+  const d = useData();
+  const [q, setQ] = useState('');
+  const [lane, setLane] = useState<string | null>(null);
 
-  const teamMap = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
+  const all = useMemo(
+    () =>
+      d.tasks
+        .filter((t) => t.archivedAt)
+        .sort((a, b) => (b.doneAt ?? b.archivedAt!).localeCompare(a.doneAt ?? a.archivedAt!)),
+    [d.tasks],
+  );
+  const list = all.filter((t) => (!lane || t.laneId === lane) && (!q || t.title.toLowerCase().includes(q.toLowerCase())));
 
-  const completed = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return tasks
-      .filter((t) => t.status === 'Completed')
-      .filter((t) => (teamFilter === 'ALL' ? true : t.teamId === teamFilter))
-      .filter(
-        (t) =>
-          !q ||
-          t.title.toLowerCase().includes(q) ||
-          (t.owner ?? '').toLowerCase().includes(q)
-      )
-      .sort((a, b) =>
-        (b.completedAt ?? b.updatedAt).localeCompare(a.completedAt ?? a.updatedAt)
-      );
-  }, [tasks, search, teamFilter]);
+  const groups = useMemo(() => {
+    const g: [string, typeof list][] = [];
+    for (const t of list) {
+      const b = bucket(t.doneAt ?? t.archivedAt!);
+      const last = g[g.length - 1];
+      if (last && last[0] === b) last[1].push(t);
+      else g.push([b, [t]]);
+    }
+    return g;
+  }, [list]);
+
+  const perLane = d.lanes.map((l) => ({ l, n: all.filter((t) => t.laneId === l.id).length }));
+  const weekCount = all.filter((t) => daysBetween((t.doneAt ?? t.archivedAt!).slice(0, 10), today()) < 7).length;
 
   return (
-    <div className="space-y-5 pb-8">
-      {/* Header Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl surface-card p-3.5">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+    <div className="h-full overflow-y-auto">
+      <div className="mx-auto max-w-[1100px] px-6 py-5 max-md:px-4 max-md:pb-24">
+        <div className="text-[12.5px] text-fg-subtle">Archive</div>
+        <h1 className="mt-0.5 text-[22px] font-semibold tracking-[-0.025em]">Completed tasks</h1>
+        <p className="mt-1 text-[14px] text-fg-muted">
+          {all.length} done in total, {weekCount} in the last 7 days. Restore anything that needs to go back on the board.
+        </p>
+
+        <div className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2">
+          {perLane.map(({ l, n }) => (
+            <button
+              key={l.id}
+              onClick={() => setLane(lane === l.id ? null : l.id)}
+              className={cx(
+                'rounded-lg border px-3.5 py-3 text-left transition-colors',
+                lane === l.id ? 'border-line-strong bg-surface-2' : 'border-line bg-surface hover:bg-surface-hover',
+              )}
+            >
+              <div className="flex items-center gap-1.5 text-[13px] font-medium">
+                <span className="size-2 rounded-[2px]" style={{ background: LANE_COLORS[l.color] }} />
+                {l.code}
+              </div>
+              <div className="tnum mt-1 text-[22px] font-semibold tracking-[-0.02em]">{n}</div>
+            </button>
+          ))}
+        </div>
+
+        <label className="mt-5 flex h-9 items-center gap-2 rounded-md border border-line bg-surface px-3">
+          <Search size={14} className="text-fg-subtle" />
           <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search completed tasks..."
-            className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] py-2 pl-9 pr-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--brand-emerald)] focus:outline-none"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search completed tasks"
+            className="flex-1 bg-transparent text-[14px] outline-none placeholder:text-fg-subtle"
           />
-        </div>
+        </label>
 
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <button
-            type="button"
-            onClick={() => setTeamFilter('ALL')}
-            className={`rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer ${
-              teamFilter === 'ALL'
-                ? 'btn-primary'
-                : 'bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]'
-            }`}
-          >
-            All ({tasks.filter((t) => t.status === 'Completed').length})
-          </button>
-          {teams.map((tm) => {
-            const count = tasks.filter(
-              (t) => t.status === 'Completed' && t.teamId === tm.id
-            ).length;
-            const active = teamFilter === tm.id;
-            return (
-              <button
-                key={tm.id}
-                type="button"
-                onClick={() => setTeamFilter(active ? 'ALL' : tm.id)}
-                className={`rounded-lg px-2.5 py-1 text-xs font-semibold tabular-nums cursor-pointer ${
-                  active
-                    ? 'btn-primary'
-                    : 'bg-[var(--bg-surface-muted)] text-[var(--text-secondary)]'
-                }`}
-              >
-                {tm.code} ({count})
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Archive List */}
-      <div className="rounded-2xl surface-card overflow-hidden">
-        {completed.length === 0 ? (
-          <div className="px-6 py-14 text-center">
-            <CheckCircle2 className="mx-auto h-9 w-9 text-[var(--brand-emerald)] opacity-60" />
-            <p className="mt-3 text-sm font-semibold text-[var(--text-primary)]">
-              No completed tasks here yet
-            </p>
-            <p className="mt-1 text-xs text-[var(--text-muted)]">
-              Mark any task Completed on the Task Board and it automatically moves here.
-            </p>
+        <div className="mt-4 overflow-hidden rounded-xl border border-line bg-surface">
+          <div className="grid grid-cols-[1fr_90px_150px_72px] gap-3 border-b border-line px-4 py-2 text-[12px] font-medium text-fg-subtle max-sm:grid-cols-[1fr_72px]">
+            <span>Task</span>
+            <span className="max-sm:hidden">Lane</span>
+            <span className="max-sm:hidden">Completed</span>
+            <span />
           </div>
-        ) : (
-          <div className="divide-y divide-[var(--border-subtle)]">
-            {completed.map((task) => {
-              const team = teamMap.get(task.teamId);
-              const doneDate = (task.completedAt ?? task.updatedAt).slice(0, 10);
-              return (
-                <div
-                  key={task.id}
-                  onClick={() => onOpenTask(task)}
-                  className="group flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-[var(--bg-surface-hover)] cursor-pointer"
-                >
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--brand-emerald)]" />
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-[var(--text-primary)] truncate">
-                        {task.title}
-                      </p>
-                      <div className="mt-0.5 flex items-center gap-2 text-xs text-[var(--text-muted)]">
-                        {team && (
-                          <span
-                            className={`inline-flex rounded px-1.5 py-0.2 text-[10px] font-bold ${
-                              isDark
-                                ? TEAM_COLOR_PALETTE[team.color].badgeDark
-                                : TEAM_COLOR_PALETTE[team.color].badgeLight
-                            }`}
-                          >
-                            {team.code}
-                          </span>
-                        )}
-                        {task.owner && <span>{task.owner}</span>}
-                        <span>·</span>
-                        <span className="font-mono-data text-[11px]">
-                          Archived {doneDate}
-                        </span>
-                      </div>
-                    </div>
+          {groups.length === 0 && (
+            <div className="px-4 py-12 text-center text-[14px] text-fg-subtle">
+              {all.length ? 'Nothing matches.' : 'Nothing here yet. Use “Clear completed” on the board to file finished tasks here.'}
+            </div>
+          )}
+          {groups.map(([label, rows]) => (
+            <div key={label}>
+              <div className="bg-bg-subtle px-4 py-1.5 text-[12px] font-medium text-fg-muted">
+                {label} <span className="tnum text-fg-subtle">· {rows.length}</span>
+              </div>
+              {rows.map((t) => {
+                const l = d.lanes.find((x) => x.id === t.laneId);
+                const when = t.doneAt ?? t.archivedAt!;
+                return (
+                  <div
+                    key={t.id}
+                    onClick={() => onOpen(t.id)}
+                    className="group grid cursor-default grid-cols-[1fr_90px_150px_72px] items-center gap-3 border-t border-line px-4 py-2.5 hover:bg-surface-hover max-sm:grid-cols-[1fr_72px]"
+                  >
+                    <span className="min-w-0 truncate text-[14px]">{t.title}</span>
+                    <span className="flex items-center gap-1.5 text-[13px] text-fg-muted max-sm:hidden">
+                      {l && <span className="size-2 rounded-[2px]" style={{ background: LANE_COLORS[l.color] }} />}
+                      {l?.code ?? '—'}
+                    </span>
+                    <span className="tnum text-[13px] text-fg-muted max-sm:hidden" title={longDate(when)}>
+                      {shortDate(when)}
+                    </span>
+                    <span className="flex justify-end gap-0.5 opacity-0 group-hover:opacity-100 max-md:opacity-100">
+                      <IconButton title="Restore to board" onClick={(e) => { e.stopPropagation(); act.restoreTask(t.id); }}>
+                        <RotateCcw size={14} />
+                      </IconButton>
+                      <IconButton title="Delete" onClick={(e) => { e.stopPropagation(); act.deleteTask(t.id); }} className="hover:text-danger">
+                        <Trash2 size={14} />
+                      </IconButton>
+                    </span>
                   </div>
-
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onReopen(task.id);
-                      }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-                    >
-                      <RotateCcw className="h-3 w-3" />
-                      Reopen
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onDelete(task.id);
-                      }}
-                      className="rounded-lg p-1.5 text-[var(--text-muted)] opacity-0 group-hover:opacity-100 hover:bg-red-500/10 hover:text-red-500 transition-all cursor-pointer"
-                      aria-label="Delete archived task"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                );
+              })}
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
-};
+}
